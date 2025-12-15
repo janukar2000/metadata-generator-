@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Image Metadata Generator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { font-family: Arial; background:#f5f5f5; padding:20px; }
+.box { background:#fff; padding:16px; border-radius:8px; max-width:500px; margin:auto; }
+input, button { width:100%; padding:10px; margin-top:10px; }
+img { max-width:100%; margin-top:10px; border-radius:6px; }
+.result { background:#eee; padding:10px; margin-top:10px; border-radius:6px; }
+strong { display:block; margin-top:6px; }
+</style>
+</head>
+
+<body>
+<div class="box">
+  <h2>Image Metadata Generator</h2>
+
+  <input id="apiKey" type="password" placeholder="Gemini API Key">
+  <input id="imageInput" type="file" accept="image/*">
+  <button id="generateBtn">Generate</button>
+
+  <img id="preview" style="display:none">
+
+  <div class="result" id="result" style="display:none">
+    <strong>Title</strong><div id="title"></div>
+    <strong>Description</strong><div id="description"></div>
+    <strong>Keywords</strong><div id="keywords"></div>
+  </div>
+</div>
+
+<script>
+document.getElementById("generateBtn").onclick = async () => {
+  const apiKey = apiKeyInput.value.trim();
+  const file = imageInput.files[0];
+  if (!apiKey || !file) return alert("API key + image required");
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    preview.src = reader.result;
+    preview.style.display = "block";
+
+    const base64 = reader.result.split(",")[1];
+
+    const prompt = `
+Return ONLY valid JSON.
+No markdown. No text.
+
+{
+  "title": "max 100 chars",
+  "description": "max 150 chars",
+  "keywords": ["20 single-word keywords"]
+}
+`;
+
+    const res = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + apiKey,
+      {
+        method:"POST",
+        headers:{ "Content-Type":"application/json" },
+        body: JSON.stringify({
+          contents:[{
+            parts:[
+              { text: prompt },
+              { inline_data:{ mime_type:file.type, data:base64 } }
+            ]
+          }]
+        })
+      }
+    );
+
+    const data = await res.json();
+    const raw = data.candidates[0].content.parts[0].text;
+
+    // SAFE JSON extraction
+    const jsonTex
